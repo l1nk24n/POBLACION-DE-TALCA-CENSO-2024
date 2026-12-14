@@ -1,0 +1,890 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard Sociodemográfico — SECPLAN Talca</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <style>
+    :root {
+      --rojo: #E31837;
+      --rojo-osc: #B31029;
+      --rojo-bg: #FFF1F3;
+      --rojo-borde: #FECDD3;
+      --gris-900: #1E293B;
+      --gris-700: #475569;
+      --gris-500: #64748B;
+      --borde: #CBD5E1;
+      --fondo: #E2E8F0;
+      --blanco: #FFFFFF;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Roboto, Arial, sans-serif;
+      font-size: 12px;
+      color: var(--gris-900);
+      background: var(--fondo);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .top-bar {
+      background: var(--blanco);
+      border-bottom: 3px solid var(--rojo);
+      padding: 8px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .top-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .top-left img {
+      height: 80px;
+      width: auto;
+      max-width: 240px;
+      object-fit: contain;
+      display: block;
+    }
+
+    .top-title {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--gris-900);
+    }
+
+    .top-sub {
+      margin: 3px 0 0;
+      font-size: 0.76rem;
+      color: var(--gris-500);
+    }
+
+    .status-pill {
+      display: inline-block;
+      margin-top: 5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      background: #F1F5F9;
+      color: var(--gris-700);
+      border: 1px solid var(--borde);
+    }
+
+    .status-pill.ok {
+      background: #ECFDF5;
+      color: #065F46;
+      border-color: #A7F3D0;
+    }
+
+    .status-pill.warn {
+      background: var(--rojo-bg);
+      color: var(--rojo-osc);
+      border-color: var(--rojo-borde);
+    }
+
+    .top-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    select, input[type="text"] {
+      height: 30px;
+      padding: 0 8px;
+      border: 1px solid #94A3B8;
+      border-radius: 4px;
+      font-size: 0.78rem;
+      background: var(--blanco);
+      color: var(--gris-900);
+      max-width: 210px;
+    }
+
+    .btn-rojo {
+      height: 30px;
+      padding: 0 11px;
+      border: 1px solid var(--rojo-osc);
+      border-radius: 4px;
+      background: var(--rojo);
+      color: var(--blanco);
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-rojo:hover { background: var(--rojo-osc); }
+
+    .btn-sec {
+      height: 30px;
+      padding: 0 10px;
+      border: 1px solid var(--gris-700);
+      border-radius: 4px;
+      background: #F8FAFC;
+      color: var(--gris-900);
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-sec:hover { background: #E2E8F0; }
+
+    .grid-dash {
+      display: grid;
+      grid-template-columns: 28% 46% 26%;
+      gap: 8px;
+      padding: 8px;
+      flex: 1;
+      min-height: calc(100vh - 104px);
+    }
+
+    .col {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 0;
+    }
+
+    .panel {
+      background: var(--blanco);
+      border: 1px solid var(--borde);
+      border-radius: 4px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .panel-title {
+      padding: 6px 10px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--gris-700);
+      border-bottom: 1px solid #E2E8F0;
+      background: #F8FAFC;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .panel-body {
+      padding: 8px 10px;
+      flex: 1;
+      min-height: 0;
+      position: relative;
+    }
+
+    .hero-kpis {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .hero-card {
+      background: var(--blanco);
+      border: 1px solid var(--borde);
+      border-top: 3px solid var(--rojo);
+      border-radius: 4px;
+      padding: 8px 12px;
+      text-align: center;
+    }
+
+    .hero-card.gris { border-top-color: var(--gris-700); }
+
+    .hero-label {
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--gris-500);
+    }
+
+    .hero-val {
+      font-size: 1.55rem;
+      font-weight: 800;
+      color: var(--gris-900);
+      line-height: 1.15;
+      margin-top: 2px;
+    }
+
+    .hero-delta {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--rojo);
+      margin-top: 2px;
+    }
+
+    .map-panel {
+      flex: 1;
+      min-height: 280px;
+    }
+
+    #map {
+      width: 100%;
+      height: 100%;
+      min-height: 250px;
+    }
+
+    .bottom-kpis {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .mini-kpi {
+      background: var(--blanco);
+      border: 1px solid var(--borde);
+      border-radius: 4px;
+      padding: 7px 8px;
+      text-align: center;
+    }
+
+    .mini-kpi-lbl {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--gris-700);
+    }
+
+    .mini-kpi-pct {
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: var(--rojo);
+      margin-top: 2px;
+    }
+
+    .mini-kpi-sub {
+      font-size: 0.68rem;
+      color: var(--gris-500);
+    }
+
+    .sel-box {
+      background: var(--rojo-bg);
+      border: 1px solid var(--rojo-borde);
+      border-left: 3px solid var(--rojo);
+      padding: 6px 8px;
+      border-radius: 3px;
+      font-size: 0.75rem;
+      margin-bottom: 6px;
+    }
+
+    .feed-list {
+      overflow-y: auto;
+      max-height: 260px;
+    }
+
+    .feed-item {
+      padding: 6px 4px;
+      border-bottom: 1px solid #F1F5F9;
+      font-size: 0.73rem;
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .feed-item:hover { background: var(--rojo-bg); }
+
+    .legend {
+      background: rgba(255, 255, 255, 0.95);
+      padding: 6px 9px;
+      border: 1px solid #94A3B8;
+      border-radius: 4px;
+      font-size: 0.7rem;
+      line-height: 1.3;
+    }
+
+    .legend-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    .legend-box {
+      width: 12px;
+      height: 10px;
+      border: 1px solid rgba(0,0,0,0.25);
+    }
+
+    @media (max-width: 1050px) {
+      .grid-dash {
+        grid-template-columns: 1fr;
+        min-height: auto;
+      }
+      #map { height: 340px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="top-bar">
+    <div class="top-left">
+      <img id="logo-muni" alt="SECPLAN Talca" />
+      <div>
+        <h1 class="top-title">Dashboard Sociodemográfico — Comuna de Talca</h1>
+        <p class="top-sub">Secretaría Comunal de Planificación (SECPLAN) · Ilustre Municipalidad de Talca</p>
+        <span id="estado-datos" class="status-pill">Verificando ./datos/censo_capa.geojson...</span>
+      </div>
+    </div>
+
+    <div class="top-controls">
+      <select id="select-variable" title="Variable del mapa"></select>
+      <select id="select-uv" title="Unidad vecinal">
+        <option value="__ALL__">Todas las unidades vecinales</option>
+      </select>
+      <input id="input-buscar" type="text" placeholder="Buscar unidad / MANZENT..." />
+      <input id="file-geojson" type="file" accept=".geojson,.json" style="display:none;" />
+      <button class="btn-sec" id="btn-cargar-archivo" type="button">Probar GeoJSON</button>
+      <button class="btn-rojo" id="btn-reset" type="button">Restablecer</button>
+    </div>
+  </header>
+
+  <main class="grid-dash">
+    <section class="col">
+      <div class="panel" style="flex: 1.15;">
+        <div class="panel-title">
+          <span>Población por Rango Etario</span>
+          <span id="lbl-var-izq" style="color:var(--rojo);">Población total</span>
+        </div>
+        <div class="panel-body">
+          <canvas id="chart-edad"></canvas>
+        </div>
+      </div>
+
+      <div class="panel" style="flex: 1;">
+        <div class="panel-title">
+          <span>Distribución por Sexo</span>
+          <span id="lbl-sexo-campos">Hombres vs. Mujeres</span>
+        </div>
+        <div class="panel-body">
+          <canvas id="chart-sexo"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <section class="col">
+      <div class="hero-kpis">
+        <div class="hero-card">
+          <div class="hero-label">Población Total</div>
+          <div class="hero-val" id="kpi-total">-</div>
+          <div class="hero-delta" id="kpi-unidades">- unidades</div>
+        </div>
+        <div class="hero-card gris">
+          <div class="hero-label">Hombres / Mujeres</div>
+          <div class="hero-val" id="kpi-hm">-</div>
+          <div class="hero-delta" style="color:var(--gris-700);" id="kpi-hm-det">-</div>
+        </div>
+      </div>
+
+      <div class="panel map-panel">
+        <div class="panel-title">
+          <span id="titulo-mapa">Mapa Temático · Talca</span>
+          <span>Clic en polígono para filtrar</span>
+        </div>
+        <div id="map"></div>
+      </div>
+
+      <div class="bottom-kpis">
+        <div class="mini-kpi">
+          <div class="mini-kpi-lbl">Niñez (0–13)</div>
+          <div class="mini-kpi-pct" id="pct-ninos">-</div>
+          <div class="mini-kpi-sub" id="val-ninos">- hab.</div>
+        </div>
+        <div class="mini-kpi">
+          <div class="mini-kpi-lbl">Adultos (18–59)</div>
+          <div class="mini-kpi-pct" style="color:var(--gris-700);" id="pct-adultos">-</div>
+          <div class="mini-kpi-sub" id="val-adultos">- hab.</div>
+        </div>
+        <div class="mini-kpi">
+          <div class="mini-kpi-lbl">Adultos Mayores (60+)</div>
+          <div class="mini-kpi-pct" id="pct-mayores">-</div>
+          <div class="mini-kpi-sub" id="val-mayores">- hab.</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="col">
+      <div class="panel" style="flex: 1;">
+        <div class="panel-title">
+          <span>Detalle de Unidad</span>
+          <span style="color:var(--rojo);">Selección</span>
+        </div>
+        <div class="panel-body" style="display:flex; flex-direction:column;">
+          <div id="badge-seleccion" class="sel-box">
+            Mostrando: <strong>Total visible</strong> (clic en un polígono)
+          </div>
+          <div class="panel-title" style="margin: 4px -10px 6px; padding: 5px 10px;">
+            <span>Unidades en vista</span>
+            <span id="conteo-lista">0</span>
+          </div>
+          <div class="feed-list" id="lista-unidades"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script>
+    (function cargarLogo() {
+      const img = document.getElementById("logo-muni");
+      const rutas = ["./logo_secplan_talca.jpg", "./logo_secplan_talca.jpg.jpg"];
+      let idx = 0;
+      function probar() {
+        if (idx >= rutas.length) {
+          img.style.display = "none";
+          return;
+        }
+        img.src = rutas[idx++];
+      }
+      img.onerror = probar;
+      probar();
+    })();
+
+    const GEOJSON_URL = "./datos/censo_capa.geojson";
+
+    const VARIABLES = [
+      { key: "n_per", label: "Población total" },
+      { key: "n_hombres", label: "Hombres" },
+      { key: "n_mujeres", label: "Mujeres" },
+      { key: "ninos_0_13", label: "Niños y niñas (0 a 13)" },
+      { key: "n_edad_0_5", label: "Edad 0 a 5" },
+      { key: "n_edad_6_1", label: "Edad 6 a 13" },
+      { key: "n_edad_14_", label: "Edad 14 a 17" },
+      { key: "n_edad_18_", label: "Edad 18 a 24" },
+      { key: "n_edad_25_", label: "Edad 25 a 44" },
+      { key: "n_edad_45_", label: "Edad 45 a 59" },
+      { key: "n_edad_60_", label: "Adultos mayores (60+)" },
+      { key: "pct_60_mas", label: "% Adultos mayores (60+)" },
+      { key: "pct_0_13", label: "% Niños y niñas (0 a 13)" }
+    ];
+
+    const RANGOS = [
+      { key: "n_edad_0_5", label: "0–5" },
+      { key: "n_edad_6_1", label: "6–13" },
+      { key: "n_edad_14_", label: "14–17" },
+      { key: "n_edad_18_", label: "18–24" },
+      { key: "n_edad_25_", label: "25–44" },
+      { key: "n_edad_45_", label: "45–59" },
+      { key: "n_edad_60_", label: "60+" }
+    ];
+
+    const PALETA = ["#FFF1F3", "#FECDD3", "#FB7185", "#E31837", "#7F0A1B"];
+
+    const map = L.map("map").setView([-35.4264, -71.6554], 12);
+
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
+      attribution: "Tiles &copy; Esri · SECPLAN Talca",
+      maxZoom: 19
+    }).addTo(map);
+
+    let rawData = null;
+    let geojsonLayer = null;
+    let selectedFeature = null;
+    let currentVar = VARIABLES[0].key;
+    let currentBreaks = [0, 1, 2, 3, 4];
+    let shouldZoomToLayer = true;
+    let campoHombresDetectado = null;
+    let campoMujeresDetectado = null;
+
+    const legend = L.control({ position: "bottomleft" });
+    legend.onAdd = () => {
+      const div = L.DomUtil.create("div", "legend");
+      div.id = "map-legend";
+      return div;
+    };
+    legend.addTo(map);
+
+    const chartEdad = new Chart(document.getElementById("chart-edad"), {
+      type: "bar",
+      data: {
+        labels: RANGOS.map((r) => r.label),
+        datasets: [{
+          data: RANGOS.map(() => 0),
+          backgroundColor: "#E31837",
+          borderRadius: 3
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true } }
+      }
+    });
+
+    const chartSexo = new Chart(document.getElementById("chart-sexo"), {
+      type: "bar",
+      data: {
+        labels: ["Hombres", "Mujeres"],
+        datasets: [{
+          data: [0, 0],
+          backgroundColor: ["#475569", "#E31837"],
+          borderRadius: 3
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true } }
+      }
+    });
+
+    function setEstado(texto, tipo = "") {
+      const el = document.getElementById("estado-datos");
+      el.textContent = texto;
+      el.className = "status-pill" + (tipo ? " " + tipo : "");
+    }
+
+    function detectarCamposSexo(props) {
+      campoHombresDetectado = null;
+      campoMujeresDetectado = null;
+      if (!props) return;
+      const keys = Object.keys(props);
+
+      const exactH = [
+        "n_hombres", "n_hombres_sum", "n_hombre_s", "n_hombres_",
+        "hombres", "hombres_sum", "n_hom", "n_hom_sum"
+      ];
+      const exactM = [
+        "n_mujeres", "n_mujeres_sum", "n_mujere_s", "n_mujeres_",
+        "mujeres", "mujeres_sum", "n_muj", "n_muj_sum"
+      ];
+
+      campoHombresDetectado =
+        exactH.find((k) => keys.includes(k)) ||
+        keys.find((k) => /^(n_)?hom/i.test(k) && !/pct|porc/i.test(k)) ||
+        null;
+
+      campoMujeresDetectado =
+        exactM.find((k) => keys.includes(k)) ||
+        keys.find((k) => /^(n_)?muj/i.test(k) && !/pct|porc/i.test(k)) ||
+        null;
+
+      const lbl = document.getElementById("lbl-sexo-campos");
+      if (lbl) {
+        lbl.textContent = (campoHombresDetectado || campoMujeresDetectado)
+          ? `${campoHombresDetectado || "?"} / ${campoMujeresDetectado || "?"}`
+          : "Hombres vs. Mujeres";
+      }
+    }
+
+    function numVal(props, key) {
+      if (!props) return 0;
+      let col = null;
+
+      if (key === "n_hombres" && campoHombresDetectado) {
+        col = campoHombresDetectado;
+      } else if (key === "n_mujeres" && campoMujeresDetectado) {
+        col = campoMujeresDetectado;
+      } else if (Object.prototype.hasOwnProperty.call(props, key)) {
+        col = key;
+      } else if (Object.prototype.hasOwnProperty.call(props, key + "_sum")) {
+        col = key + "_sum";
+      } else {
+        const pref = key.slice(0, 8).toLowerCase();
+        col = Object.keys(props).find((k) => k.toLowerCase().startsWith(pref)) || null;
+      }
+
+      if (!col) return 0;
+      const v = Number(props[col]);
+      return Number.isFinite(v) ? v : 0;
+    }
+
+    function valVar(props, key) {
+      if (key === "ninos_0_13") return numVal(props, "n_edad_0_5") + numVal(props, "n_edad_6_1");
+      if (key === "pct_60_mas") {
+        const t = numVal(props, "n_per");
+        return t > 0 ? (numVal(props, "n_edad_60_") / t) * 100 : 0;
+      }
+      if (key === "pct_0_13") {
+        const t = numVal(props, "n_per");
+        const n = numVal(props, "n_edad_0_5") + numVal(props, "n_edad_6_1");
+        return t > 0 ? (n / t) * 100 : 0;
+      }
+      return numVal(props, key);
+    }
+
+    function nombreUV(props, idx = 0) {
+      if (!props) return `Unidad vecinal ${idx + 1}`;
+      for (const c of [
+        "Nombre", "NOMBRE", "nombre",
+        "nom_uv", "NOM_UV", "Nom_UV",
+        "UNIDAD_VECINAL", "unidad_vecinal",
+        "nom_ch", "NOM_CH", "LOCALIDAD", "MANZENT"
+      ]) {
+        if (props[c] !== undefined && props[c] !== null && String(props[c]).trim() !== "") {
+          return String(props[c]).trim();
+        }
+      }
+      return `Unidad vecinal ${idx + 1}`;
+    }
+
+    function fmt(n, pct = false) {
+      if (!Number.isFinite(n)) return "0";
+      return pct
+        ? n.toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + "%"
+        : Math.round(n).toLocaleString("es-CL");
+    }
+
+    function cuantiles(arr) {
+      const s = arr.filter(Number.isFinite).sort((a, b) => a - b);
+      if (!s.length) return [0, 1, 2, 3, 4];
+      const q = (p) => {
+        const pos = (s.length - 1) * p;
+        const b = Math.floor(pos);
+        const r = pos - b;
+        return s[b + 1] !== undefined ? s[b] + r * (s[b + 1] - s[b]) : s[b];
+      };
+      return [q(0.2), q(0.4), q(0.6), q(0.8), s[s.length - 1]];
+    }
+
+    function colorVal(v, br) {
+      if (v <= br[0]) return PALETA[0];
+      if (v <= br[1]) return PALETA[1];
+      if (v <= br[2]) return PALETA[2];
+      if (v <= br[3]) return PALETA[3];
+      return PALETA[4];
+    }
+
+    function actLeyenda(cfg, br) {
+      const el = document.getElementById("map-legend");
+      if (!el) return;
+      const pct = cfg.key.startsWith("pct_");
+      const tramos = [
+        `≤ ${fmt(br[0], pct)}`,
+        `${fmt(br[0], pct)} – ${fmt(br[1], pct)}`,
+        `${fmt(br[1], pct)} – ${fmt(br[2], pct)}`,
+        `${fmt(br[2], pct)} – ${fmt(br[3], pct)}`,
+        `> ${fmt(br[3], pct)}`
+      ];
+      el.innerHTML = `<strong>${cfg.label}</strong>` + tramos.map((t, i) =>
+        `<div class="legend-row"><span class="legend-box" style="background:${PALETA[i]}"></span><span>${t}</span></div>`
+      ).join("");
+    }
+
+    function filtradas() {
+      if (!rawData) return [];
+      const uvSel = document.getElementById("select-uv").value;
+      const q = document.getElementById("input-buscar").value.trim().toLowerCase();
+      return (rawData.features || []).filter((f, idx) => {
+        const p = f.properties || {};
+        const nom = nombreUV(p, idx);
+        if (uvSel !== "__ALL__" && nom !== uvSel) return false;
+        if (q) {
+          const m = String(p.MANZENT ?? p.manzent ?? "").toLowerCase();
+          if (!nom.toLowerCase().includes(q) && !m.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function actPanel(vis) {
+      const items = selectedFeature ? [selectedFeature] : vis;
+      document.getElementById("badge-seleccion").innerHTML = selectedFeature
+        ? `Unidad vecinal: <strong>${nombreUV(selectedFeature.properties)}</strong>`
+        : `Mostrando: <strong>Total visible</strong> (${vis.length} unidades)`;
+
+      let pob = 0, hom = 0, muj = 0;
+      const edades = RANGOS.map(() => 0);
+      for (const f of items) {
+        const p = f.properties || {};
+        pob += numVal(p, "n_per");
+        hom += numVal(p, "n_hombres");
+        muj += numVal(p, "n_mujeres");
+        RANGOS.forEach((r, i) => { edades[i] += numVal(p, r.key); });
+      }
+
+      const ninos = edades[0] + edades[1];
+      const adultos = edades[3] + edades[4] + edades[5];
+      const mayores = edades[6];
+      const base = pob || 1;
+
+      document.getElementById("kpi-total").textContent = fmt(pob);
+      document.getElementById("kpi-unidades").textContent = `${fmt(items.length)} unidades`;
+      document.getElementById("kpi-hm").textContent = `${fmt(hom)} / ${fmt(muj)}`;
+      document.getElementById("kpi-hm-det").textContent =
+        (hom + muj) > 0
+          ? `${((hom/(hom+muj))*100).toFixed(1)}% H · ${((muj/(hom+muj))*100).toFixed(1)}% M`
+          : "-";
+
+      document.getElementById("pct-ninos").textContent = `${((ninos/base)*100).toFixed(1)}%`;
+      document.getElementById("val-ninos").textContent = `${fmt(ninos)} hab.`;
+      document.getElementById("pct-adultos").textContent = `${((adultos/base)*100).toFixed(1)}%`;
+      document.getElementById("val-adultos").textContent = `${fmt(adultos)} hab.`;
+      document.getElementById("pct-mayores").textContent = `${((mayores/base)*100).toFixed(1)}%`;
+      document.getElementById("val-mayores").textContent = `${fmt(mayores)} hab.`;
+
+      chartEdad.data.datasets[0].data = edades;
+      chartEdad.update();
+
+      chartSexo.data.datasets[0].data = [hom, muj];
+      chartSexo.update();
+
+      const cfg = VARIABLES.find((v) => v.key === currentVar) || VARIABLES[0];
+      const pct = cfg.key.startsWith("pct_");
+      document.getElementById("conteo-lista").textContent = vis.length;
+      document.getElementById("lista-unidades").innerHTML = vis.slice(0, 150).map((f, idx) => {
+        const nom = nombreUV(f.properties, idx);
+        const vv = valVar(f.properties, currentVar);
+        return `<div class="feed-item" data-idx="${idx}"><span>${nom}</span><strong>${fmt(vv, pct)}</strong></div>`;
+      }).join("");
+
+      document.querySelectorAll(".feed-item").forEach((el) => {
+        el.addEventListener("click", () => {
+          selectedFeature = vis[Number(el.dataset.idx)];
+          shouldZoomToLayer = false;
+          render();
+        });
+      });
+    }
+
+    function render() {
+      const vis = filtradas();
+      const cfg = VARIABLES.find((v) => v.key === currentVar) || VARIABLES[0];
+      document.getElementById("titulo-mapa").textContent = `Mapa Temático · ${cfg.label}`;
+      document.getElementById("lbl-var-izq").textContent = cfg.label;
+
+      currentBreaks = cuantiles(vis.map((f) => valVar(f.properties, currentVar)));
+      actLeyenda(cfg, currentBreaks);
+
+      if (geojsonLayer) map.removeLayer(geojsonLayer);
+
+      geojsonLayer = L.geoJSON({ type: "FeatureCollection", features: vis }, {
+        style: (f) => {
+          const sel = selectedFeature && selectedFeature === f;
+          return {
+            fillColor: colorVal(valVar(f.properties, currentVar), currentBreaks),
+            weight: sel ? 2.5 : 0.85,
+            opacity: 1,
+            color: sel ? "#0F172A" : "#334155",
+            fillOpacity: 0.82
+          };
+        },
+        onEachFeature: (f, layer) => {
+          const pct = cfg.key.startsWith("pct_");
+          layer.bindTooltip(
+            `<strong>${nombreUV(f.properties)}</strong><br/>${cfg.label}: <b>${fmt(valVar(f.properties, currentVar), pct)}</b>`,
+            { sticky: true }
+          );
+          layer.on("click", () => {
+            selectedFeature = f;
+            shouldZoomToLayer = false;
+            render();
+          });
+        }
+      }).addTo(map);
+
+      if (vis.length > 0 && shouldZoomToLayer) {
+        map.fitBounds(geojsonLayer.getBounds(), { padding: [15, 15] });
+      }
+      shouldZoomToLayer = false;
+
+      actPanel(vis);
+    }
+
+    function aplicarGeoJSON(data, origenLabel) {
+      if (!data || !Array.isArray(data.features)) {
+        setEstado("Archivo sin estructura GeoJSON válida", "warn");
+        return;
+      }
+      rawData = data;
+      selectedFeature = null;
+
+      detectarCamposSexo(data.features[0]?.properties || {});
+
+      const nombresSet = new Set();
+      (data.features || []).forEach((f, idx) => {
+        const n = nombreUV(f.properties, idx);
+        if (n) nombresSet.add(n);
+      });
+
+      const selUV = document.getElementById("select-uv");
+      selUV.innerHTML = '<option value="__ALL__">Todas las unidades vecinales</option>';
+      Array.from(nombresSet).sort((a, b) => a.localeCompare(b, "es")).forEach((n) => {
+        const o = document.createElement("option");
+        o.value = n;
+        o.textContent = n;
+        selUV.appendChild(o);
+      });
+
+      const cols = data.features[0]?.properties ? Object.keys(data.features[0].properties) : [];
+      setEstado(
+        `Cargado (${origenLabel}): ${data.features.length} polígonos · ${cols.length} campos`,
+        "ok"
+      );
+
+      shouldZoomToLayer = true;
+      render();
+    }
+
+    const selVar = document.getElementById("select-variable");
+    VARIABLES.forEach((v) => {
+      const o = document.createElement("option");
+      o.value = v.key;
+      o.textContent = v.label;
+      selVar.appendChild(o);
+    });
+
+    selVar.addEventListener("change", (e) => {
+      currentVar = e.target.value;
+      render();
+    });
+
+    document.getElementById("select-uv").addEventListener("change", () => {
+      selectedFeature = null;
+      shouldZoomToLayer = true;
+      render();
+    });
+
+    document.getElementById("input-buscar").addEventListener("input", () => {
+      selectedFeature = null;
+      shouldZoomToLayer = true;
+      render();
+    });
+
+    document.getElementById("btn-reset").addEventListener("click", () => {
+      selectedFeature = null;
+      document.getElementById("select-uv").value = "__ALL__";
+      document.getElementById("input-buscar").value = "";
+      shouldZoomToLayer = true;
+      render();
+    });
+
+    const fileInput = document.getElementById("file-geojson");
+    document.getElementById("btn-cargar-archivo").addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", (e) => {
+      const archivo = e.target.files?.[0];
+      if (!archivo) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          aplicarGeoJSON(parsed, archivo.name);
+        } catch {
+          setEstado("Error al leer JSON: archivo no válido", "warn");
+        }
+      };
+      reader.readAsText(archivo, "UTF-8");
+    });
+
+    fetch(GEOJSON_URL)
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
+      .then((data) => aplicarGeoJSON(data, "datos/censo_capa.geojson"))
+      .catch(() => {
+        setEstado("No se leyó ./datos/censo_capa.geojson (usa 'Probar GeoJSON' o servidor local)", "warn");
+      });
+  </script>
+</body>
+</html>
